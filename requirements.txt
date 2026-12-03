@@ -1,0 +1,12 @@
+torch>=2.4.0
+transformers>=4.46.0
+numpy>=1.26.0
+scipy>=1.11.0
+accelerate>=0.34.0
+datasets>=2.20.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+rouge-score>=0.1.2
+jieba>=0.42.1
+fuzzywuzzy>=0.18.0
+matplotlib>=3.8.0
