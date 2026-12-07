@@ -1,24 +1,4 @@
 #!/usr/bin/env python3
-"""OSDI v14 G1/G2 Mechanism Attribution & Quality-Matched Byte Frontier.
-
-Implements the frozen requirements from paper/osdi/STRONG_ACCEPT_METRICS_20261129.md:
-- G1 (Independent gain of full-model feedback):
-  * Identical actual persistent prompt bytes (uniform width across layers for exact
-    serving parity; KV + index + metadata + padding all accounted).
-  * Identical candidate pool, identical reference prefix h, identical verification gate,
-    identical Selective trigger policy across:
-      replay_selective, residual_selective, attention_selective, random_selective.
-  * Fixes v12 step-0 mismatch: evaluates exact cross-layer forward KL on the EXACT
-    committed candidate cache (including length-1) over steps 1..h-1 (skipping step 0,
-    whose token is fixed from dense prefill logits for all candidates).
-  * Reports per-row compile latency breakdown so compile-latency-matched quality
-    frontiers (sweeping plans / verify_topk) are directly comparable.
-- G2 (State reduction at matched quality):
-  * Calibrates budgets on doc-isolated calib split, confirms on independent doc-isolated
-    test split with document-clustered paired bootstrap 95% CIs (10,000 resamples).
-  * Compares Replay-Selective against native SnapKV, Static, CAKE, Ada-KV, CriticalKV
-    at both equal budget and higher quality-matched budgets (>=20% persistent byte reduction).
-"""
 from __future__ import annotations
 
 import argparse

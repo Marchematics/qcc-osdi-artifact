@@ -1,11 +1,6 @@
-"""Batched-head implementation of the existing max/pool selection operations.
-
-Only head-independent max operations and host transfers are combined. Ranking,
-tie behavior, anchors and output ordering follow retention.select_indices.
-"""
 import torch
 import torch.nn.functional as F
-from qcc_transformer.retention import _forced_positions, select_indices
+from qcc.retention import _forced_positions, select_indices
 
 
 def transform(scores, length, config):

@@ -1,42 +1,4 @@
 #!/usr/bin/env python3
-"""Official LongBench data: download-on-demand cache and record loading.
-
-LongBench (Bai et al., 2023, https://github.com/THUDM/LongBench) is the
-real-document long-context suite used here as the non-synthetic complement to
-RULER.  This module owns everything about *data*:
-
-* it downloads the official records into a local cache on demand
-  (``$QCC_LONGBENCH_DIR``, default ``~/.cache/qcc/longbench``; ``--cache-dir``
-  overrides both),
-* it downloads the official prompt templates (``dataset2prompt.json``), the
-  official per-task generation lengths (``dataset2maxlen.json``) and the
-  task -> metric table (``dataset2metric.json``),
-* it loads the records of a requested task list and builds the prompt exactly
-  the way the official harness does
-  (``template.format(context=..., input=...)``).
-
-Upstream layout (checked 2026-09-21)
-------------------------------------
-``huggingface.co/datasets/THUDM/LongBench`` holds ``LongBench.py``, ``README.md``
-and ``data.zip``; the zip contains ``data/<task>.jsonl`` plus the LongBench-E
-variants ``data/<task>_e.jsonl``.  The three config JSONs are *not* in the HF
-repo -- they live in the GitHub repository under ``LongBench/config/`` -- and
-``dataset2metric.json`` does not exist upstream at all (the official ``eval.py``
-hard-codes the table).  The loader therefore tries HF first (so it keeps working
-if the repo is reorganised), then the GitHub raw files, and finally writes a
-``dataset2metric.json`` synthesised from the official ``eval.py`` table shipped
-in :mod:`longbench_metrics`, so the cache is self-describing either way.
-
-Network note
-------------
-This machine's ``no_proxy`` contains ``[::1]``, which makes ``httpx`` (and hence
-``huggingface_hub``) raise ``InvalidURL: Invalid port: ':1]'``.  The downloader
-sanitises both spellings of the variable before touching the Hub.
-
-CLI::
-
-    python benchmarks/longbench_data.py --tasks narrativeqa qasper --report
-"""
 from __future__ import annotations
 
 import argparse

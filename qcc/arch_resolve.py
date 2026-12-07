@@ -1,16 +1,3 @@
-"""Resolve the text decoder and its config for plain LMs and VL containers.
-
-QCC's native path hooks `self_attn` modules and reads the text config.  Both
-were written against `model.model.layers` and `model.config.num_attention_heads`,
-which is correct for Llama/Qwen2 causal LMs and wrong for a VL checkpoint, where
-the language model is nested inside a multimodal container
-(`Qwen2_5_VLForConditionalGeneration`) and the text hyperparameters may live
-under `config.text_config`.
-
-This module is the one place that knows the difference, so the five call sites
-that enumerate decoder layers and the two that read head counts do not each grow
-their own special case.
-"""
 from __future__ import annotations
 
 from typing import Any, Sequence

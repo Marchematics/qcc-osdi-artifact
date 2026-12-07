@@ -1,5 +1,6 @@
-torch>=2.4.0
-transformers>=4.46.0
+torch==2.14.1
+transformers==5.20.1
+triton==3.8.0
 numpy>=1.26.0
 scipy>=1.11.0
 accelerate>=0.34.0

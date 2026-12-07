@@ -1,10 +1,3 @@
-"""Residual-path behavior estimate on QCC's identical span-proposal pool.
-
-Mechanism control derived from Hwang et al., EMNLP2026,
-doi:10.18653/2026.emnlp-main.2010. This control uses four observed reference
-queries and QCC's fixed-width proposals; it is not the paper's global greedy
-eviction algorithm. Original query/key/value statistics are held fixed.
-"""
 from contextlib import contextmanager
 import torch
 import torch.nn.functional as F

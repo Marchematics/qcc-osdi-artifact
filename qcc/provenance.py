@@ -1,13 +1,3 @@
-"""Record what produced an artifact, so a number can be traced back to the code that made it.
-
-The review asks that predictions, timestamps, measurements and the aggregation scripts all correspond to
-one code version.  Nothing in this repository did that: of 74 quality artifacts checked, zero carried a
-commit id, so "which version produced 0.9961" was unanswerable from the files alone.
-
-Everything here is best-effort and never raises - a missing git binary must not turn a four-hour
-evaluation into a crash.  A field that cannot be filled is recorded as null with the reason, rather than
-being omitted, because an absent field and an unreadable one are different problems.
-"""
 from __future__ import annotations
 
 import datetime as _dt

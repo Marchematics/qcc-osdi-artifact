@@ -1,10 +1,3 @@
-"""Accumulated-prefill ranking for the packaged ``blend_lex`` policy.
-
-The exact model prefill remains in :mod:`qcc_transformer.retention`. Hooks only
-observe its per-chunk attention inputs and updated cache; they do not replace
-attention or add another model forward. The statistics require two blocked
-query/key contractions per chunk, so their compile cost is not decode speed.
-"""
 
 from __future__ import annotations
 
@@ -50,7 +43,7 @@ def prefill_with_mass(model, input_ids: torch.Tensor, config, *, cache=None,
     """
     # Imported at call time so the public retention module need not depend on
     # benchmark code, and its normal prefill is the single source of truth.
-    from qcc_transformer.retention import (
+    from qcc.retention import (
         _apply_rope, _cos_sin, _decoder_layers, _head_dim, _query_states,
         _scaling, _text_config, prefill_capture,
     )

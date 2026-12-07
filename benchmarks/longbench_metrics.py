@@ -1,48 +1,4 @@
 #!/usr/bin/env python3
-"""Official LongBench metrics, reimplemented dependency-free.
-
-The reference implementation is ``THUDM/LongBench``'s ``LongBench/metrics.py``
-and ``LongBench/eval.py`` (fetched 2026-09-21).  Everything here mirrors those
-files; nothing imports ``rouge``, ``jieba``, ``fuzzywuzzy`` or ``nltk``.
-
-Implemented (all faithful to the official code):
-
-``qa_f1_score``
-    SQuAD-style token F1 after the official ``normalize_answer`` (lowercase,
-    drop ``string.punctuation``, drop the articles ``a|an|the``, collapse
-    whitespace) and the official ``f1_score`` (multiset intersection over
-    token lists).
-``rouge_score`` / ``rouge_l``
-    ROUGE-L *summary level*, i.e. the ``rouge`` PyPI package
-    (pltrdy/rouge) as called by ``LongBench/metrics.py``:
-    ``Rouge().get_scores([pred], [gt], avg=True)["rouge-l"]["f"]``.  That is
-    the sentence-level union-LCS variant: both texts are split on ``"."``,
-    each reference sentence is aligned against *all* hypothesis sentences,
-    the per-sentence LCS token sets are unioned, ``m``/``n`` are the counts of
-    *distinct* reference/hypothesis words, and
-    ``f = 2*P*R/(P+R+1e-8)``.  The official wrapper swallows every exception
-    and returns ``0.0``; so does this one (empty prediction -> ``0.0``).
-``classification_score``
-    Exact-match-over-classes accuracy for ``trec``/``lsht``, including the
-    official loop that removes from the match list *while iterating it*.
-``retrieval_score`` / ``retrieval_zh_score``
-    Fraction of numbers in the prediction equal to the ``Paragraph N`` /
-    ``段落N`` id of the ground truth.  Note the official definition: a
-    prediction with the right id plus unrelated numbers scores < 1.
-``count_score``
-    Fraction of numbers in the prediction equal to the ground-truth count
-    (``passage_count``).
-
-Not implemented (they need a third-party dependency that is not installed and
-whose absence the official harness would also notice): ``rouge_zh_score`` and
-``qa_f1_zh_score`` (``jieba``), ``code_sim_score`` (``fuzzywuzzy``).  Asking for
-one of those tasks raises :class:`MetricUnavailableError` with the missing
-package named; :func:`metric_available` lets a runner skip such tasks cleanly.
-
-CLI::
-
-    python benchmarks/longbench_metrics.py    # task -> metric -> available?
-"""
 from __future__ import annotations
 
 import itertools

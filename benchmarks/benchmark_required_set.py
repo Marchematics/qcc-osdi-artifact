@@ -1,118 +1,3 @@
-"""Where does bounded retention collapse? Required set vs retained budget.
-
-``docs/MECHANISM.md`` states two falsifiable predictions for the main line:
-
-1. **The required slot count scales with the number of competing items, not with
-   the context length.**  Grow ``L`` at a fixed task: quality is flat.  Grow the
-   number of items the answer depends on (or the number of items competing with
-   it): the budget needed to match Full-KV grows with it.
-2. **Failure is a cliff once the required set exceeds the budget.**  A task whose
-   answer needs ``m`` scattered items must collapse when ``m x tokens-per-item``
-   exceeds the retained budget.
-
-This runner sweeps exactly those two axes on three synthetic families, all
-generated from a seed so a run is reproducible:
-
-``multikey``
-    The RULER ``niah_multikey_k`` shape, parameterised by ``k``: ``k`` keys with
-    values scattered through filler, all sharing the surface form
-    ``trace-<hex>``, and a question about one of them.  ``--items`` is ``k``.
-    Score: exact match of the asked value (the headline); character-level F1 of
-    the best numeric candidate is reported as partial credit.  Two axes grow the
-    competition for the asked key:
-
-    * ``--items`` (legacy shape): ``k`` keys in the context, ``k - 1`` of them
-      competing with the asked one.  On a real 1B model ``k <= 16`` is answered
-      from a 512-slot cache, so this axis alone does not stress retention.
-    * ``--distractors N``: one asked key plus ``N`` *other* keys of the same
-      surface form (``trace-<hex>``), i.e. ``N + 1`` keys in the context.  With
-      ``N`` in the hundreds the observation window alone cannot find the asked
-      key, so the anchors/selection have to do the work.  When ``--distractors``
-      is given, the multikey records are generated from that axis and the cell
-      label ``items`` is the total key count ``N + 1``; ``--items`` is ignored
-      for ``multikey`` in that mode.
-
-``needles``
-    The capacity probe that avoids arithmetic altogether: ``k`` needles are
-    placed in the context, each a distinct rare key (``trace-<hex>``) with a
-    distinct value, and the question names **all** ``k`` keys and asks for all
-    ``k`` values.  ``--items`` is ``k``.  The answer needs exactly ``k``
-    statements, so ``required_set_tokens`` (= ``k x`` tokens per statement) is a
-    known quantity.  Score: partial recall, exactly RULER's ``string_match_all``
-    (mean fraction of the ``k`` references present, case-insensitive substring),
-    plus ``exact_set_match`` (all ``k`` present) as the strict headline.
-
-``aggregate``
-    ``m`` numbers scattered through filler; the question asks for their sum
-    (small integers, so the sum is unambiguous) or for the count of items with a
-    given status (``--aggregate sum|count``).  ``--items`` is ``m``.  Score:
-    exact match of the numeric answer.  Kept for continuity, but note that a
-    real 1B model cannot add, so ``aggregate sum`` with ``m >= 2`` measures
-    arithmetic and is reported as ``full_kv_unsolved`` rather than as a cache
-    result.
-
-All families are run against a matched **Full-KV** arm through
-``prefill_capture`` and against a bounded arm through the packaged retention API
-(``RetentionConfig`` + ``compile_bounded_cache``), with the same greedy decode
-loop for every arm.  ``--budgets`` is swept; ``--lengths`` optionally repeats the
-whole sweep at several context lengths, which is what prediction 1 needs
-(``required_budget`` must not grow with ``L``).
-
-Use ``--seed-list`` for frozen, disjoint development/confirmation seed sets and
-label each run with ``--split dev|confirm``. The split is recorded, not used to
-change a seed's generated input. ``--seeds N`` preserves the legacy 0..N-1
-schedule; it cannot be combined with ``--seed-list``.
-``--chat-template`` optionally uses the tokenizer's native generation template;
-``off`` preserves the historical default.
-Input journals keep both raw and formatted prompt bytes and hashes.
-
-The derived field the experiment exists for is ``required_budget`` per
-``(family, items)``: the smallest tested budget whose accuracy matches the
-Full-KV arm's accuracy on that record set, or ``null`` when no tested budget
-does.  The multikey competition axis gets the same field per distractor count in
-``summary["required_budget_by_distractors"]``.  When several lengths are swept,
-``summary["by_length"][L]`` carries the per-length value and the top-level
-``summary["required_budget"]`` is the largest across lengths (the budget that
-matched at *every* tested length).
-
-Making the cliff measurable
----------------------------
-
-Prediction 2 is not assumed here, it is measured.  Every bounded row carries
-``budget_covers_required_set = required_set_tokens <= kept_slots`` -- the
-*measured* retained width of the bounded arm, not the nominal budget -- and
-``summary["budget_covers_required_set"]`` reports accuracy (and partial recall)
-**conditional on that split**, overall, per family and per cell, with the cell
-and row counts.  That conditional block is the operational form of prediction 2:
-if the prediction holds, accuracy is high in the ``covered`` side and collapses
-in the ``not_covered`` side, and the separation between the two means is the
-size of the cliff.  Nothing in the derivation assumes it: the two sides are
-whatever the sweep produced.
-
-``required_set_tokens`` is the tokens the item statements occupy, i.e.
-``items x tokens_per_item`` where ``tokens_per_item`` is the mean tokens of one
-item statement and ``items`` counts the statements the answer's support has to
-resolve (``k`` needles, ``m`` aggregate items, ``key_count`` multikey keys).
-``statement_tokens`` remains the tokens of the whole statement block, so
-``required_set_tokens == statement_tokens`` up to rounding; earlier revisions
-multiplied the block by ``items`` a second time and so overstated the required
-set by that factor, which would have made ``budget_covers_required_set`` almost
-never true.  The sweep only produces a meaningful cliff where
-``items x tokens_per_item`` actually crosses the budget: with ~13-20 tokens per
-statement for a Llama-3.2 tokenizer, ``k = 32`` needles need ~400-600 tokens, so
-budgets below that are the interesting ones and larger ``k`` values extend the
-axis past 8,192 slots.
-
-Two derived fields keep a model failure from being read as a cache result.  When
-the Full-KV arm scores zero on a cell, ``required_budget`` for that cell stays
-``null`` (there is nothing for a bounded budget to match) and the cell is listed
-under ``summary["full_kv_unsolved"]`` with its record count and the reason.  The
-same flag is on ``summary["cells"][family][items]``.
-
-Everything here is a measurement harness: it never modifies the checkpoint, and
-on CPU it can be exercised end to end with a tiny randomly-initialised model
-(``--device cpu``), which is how the unit tests drive it.
-"""
 
 from __future__ import annotations
 
@@ -132,12 +17,12 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from qcc_transformer.hf_loading import _ensure_remote_code_compat, load_hf_causal_lm
-from qcc_transformer.retention import (RetentionConfig, compile_bounded_cache,
+from qcc.hf_loading import _ensure_remote_code_compat, load_hf_causal_lm
+from qcc.retention import (RetentionConfig, compile_bounded_cache,
                                        fixed_rope_length, forward_accepts,
                                        lexical_anchors, observation_scores,
                                        prefill_capture, prune_cache, select_indices)
-from qcc_transformer.retention_blend import blend_scores, prefill_with_mass
+from qcc.retention_blend import blend_scores, prefill_with_mass
 
 # --------------------------------------------------------------------------- #
 # task generation
@@ -975,7 +860,7 @@ def _truncation_rate(rows):
 def required_coverage_of(indices, spans):
     """How much of every item statement survived selection, per (layer, head).
 
-    ``indices`` is what :func:`qcc_transformer.retention.select_indices` returns:
+    ``indices`` is what :func:`qcc.retention.select_indices` returns:
     one ``[heads, slots]`` tensor per layer, and the sets differ per head.  A
     token is *available* to a fraction of those sets; a statement is *covered*
     when every one of its tokens is available everywhere (which is what the
@@ -1911,7 +1796,7 @@ def main(argv=None):
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
     try:
-        from qcc_transformer.provenance import attach as _attach_provenance
+        from qcc.provenance import attach as _attach_provenance
         _attach_provenance(payload)
     except Exception:
         payload["provenance"] = {"error": "provenance collection failed"}

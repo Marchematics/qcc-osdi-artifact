@@ -1,98 +1,4 @@
 #!/usr/bin/env python3
-"""Faithful-as-possible selectors for recent top-venue KV-cache compression methods.
-
-This module is the B-level half of ``docs/SOTA_COMPARISON_MATRIX.md``: methods that can be
-run as **compile-time selectors** on the signals the QCC harness already produces, without
-model surgery, training, quantization kernels or a rewrite of any existing harness file.
-It is imported by the remote-CPU comparison driver (owner: cpu-bench); the existing
-``benchmarks/benchmark_retention_longbench.py`` and
-``benchmarks/benchmark_bounded_decode_frontier.py`` are not modified.
-
-What is implemented (5 selectors, see ``METHODS`` for venue / faithfulness notes)
----------------------------------------------------------------------------------
-* ``adakev``      Ada-KV (NeurIPS 2025) - head-wise budget on top of any eviction score
-* ``headkv``      HeadKV (ICLR 2025)    - head/layer importance voting, global head-level budget
-* ``rocketkv``    RocketKV (ICML 2025)  - coarse page eviction, then token-level top-k (stage 2
-                                         sparse-attention kernel is *not* reimplemented)
-* ``cake``        CAKE (ICLR 2025)      - layer-wise budget from per-layer attention dispersion
-* ``duoattention``DuoAttention (ICLR 2025) - retrieval-vs-streaming head classification
-
-What is intentionally NOT here (C level, published-only; reasons in the matrix doc):
-KVzip, KIVI, xKV, BeaconKV, R-KV, TriAttention, and the decode-time/kernel/quantization/
-training parts of the five methods above.  ``describe(policy)`` prints the exact deltas.
-
-Unified interface
------------------
-``build_idxs(policy, scores, cache, config=None, anchors=None) -> list[torch.LongTensor]``
-
-* ``scores``: ``list[layer]`` of float tensors ``[n_kv_heads, L]``.  Exactly what
-  ``qcc_transformer.retention.observation_scores`` returns (higher = more important), so
-  the caller keeps one shared prefill for every method.
-* ``cache``: any ``DynamicCache``-compatible object with
-  ``cache.layers[i].keys`` of shape ``[1, n_kv_heads, L, head_dim]``; only shapes are read.
-* ``config``: :class:`MethodConfig` (``None`` -> defaults).  ``from_cli(args)`` /
-  ``from_retention_config(rc)`` adapt the QCC config objects.
-* ``anchors``: optional ``list[int]`` lexical-anchor positions (the QCC anchor channel),
-  capped by ``config.lex_cap``.  For a method-vs-method comparison without QCC's anchor
-  advantage, leave this ``None`` (the default).
-
-Returns ``list[layer]`` of LongTensor ``[n_kv_heads, W_layer]``.  ``W_layer`` may differ
-across layers (layer-wise methods), but **every head inside one layer has the same width**
-so the result can be dropped into one pruned cache.  Head-wise policies with unequal
-per-head budgets are **padded to the widest head by repeating the row cyclically**
-(``_rectangle`` / ``cyclic_fill_row``); ``real_slots()`` / ``total_bytes()`` charge only
-the distinct slots.
-
-**Padding caveat (important, previously mis-stated as "numerically exact")**: duplicate
-slots are only neutral if the decode attention can mask them.  With an all-ones mask
-(the stock harness ``greedy`` builds ``ones(kept+1)``), repeating a token *k* times
-multiplies its total attention weight by ``k·D/(D+(k-1)e^s) > 1``; the old last-token
-duplication therefore corrupted decode results (measured: top-1 flips, cos 0.72-0.90 vs
-unpadded on a tiny model; see docs/BYTE_FAIR_VERIFICATION.md §9).  Cyclic repetition is
-exactly neutral when the target width is an integer multiple of the row width and
-near-neutral otherwise (measured cos >= 0.999), and is the minimum fix; the exact fix is a
-decode loop that masks duplicate columns per layer/head.
-
-Budget accounting
------------------
-``config.budget`` is the **per-head nominal width**, exactly like QCC's 768 slots (QCC
-retains 768 positions in every (layer, kv-head) row).  Conservation scopes:
-
-* ``conserve="layer"``  (adakev, rocketkv, duoattention): ``sum_h distinct_slots_h ==
-  n_kv_heads * budget`` for every layer;
-* ``conserve="global"`` (headkv, cake): ``sum_{layer,head} distinct_slots ==
-  n_layers * n_kv_heads * budget``, reallocated across heads/layers.
-
-Both are integer-exact (largest-remainder rounding).  ``total_bytes(idxs, head_dim)`` gives
-the true resident KV bytes for the selector *at native KV-head granularity* - which is the
-whole point of the byte axis: a faithful SnapKV reference expands GQA to query heads and
-therefore costs ``num_attention_heads / num_key_value_heads`` times more bytes per slot.
-
-Self-test (no data, no GPU)
----------------------------
-    python3 -m benchmarks.kv_methods_ext --self-test
-    python3 -m benchmarks.kv_methods_ext --list
-    python3 -m benchmarks.kv_methods_ext --describe adakev
-
-The self-test checks rectangularity, integer budget conservation, forced-position
-retention, anchor retention, determinism, and runs a tiny random Llama through
-prefill -> score -> prune -> one decode step for every policy.
-
-Integration with a CPU comparison driver (cpu-bench)
------------------------------------------------------
-    import sys; sys.path[:0] = [str(REPO_ROOT / "benchmarks")]
-    from kv_methods_ext import build_idxs, from_cli, describe, total_bytes, real_slots
-
-    scores = observation_scores(model, captured, cache, L, qcc_config)   # list[layer][kv_heads, L]
-    anchors = lexical_anchors(tokenizer, prompt, qcc_config)             # or None
-    for method in ("adakev", "headkv", "rocketkv", "cake", "duoattention"):
-        cfg = from_cli(args)                    # budget=768 per head, nsink=4, nrecent=64
-        idxs = build_idxs(method, scores, cache, cfg, anchors=anchors)
-        clone = clone_cache(cache)              # single-row DynamicCache
-        prune_cache(clone, idxs)                # qcc_transformer.retention.prune_cache
-        answer = greedy(model, clone, first_token, L, max_new, eos_ids)   # harness.greedy
-        print(method, clone.get_seq_length(), total_bytes(idxs, head_dim=model.config.head_dim))
-"""
 from __future__ import annotations
 
 import argparse
@@ -184,7 +90,7 @@ class MethodConfig:
 
 
 def from_retention_config(rc, **overrides) -> MethodConfig:
-    """Adapt a ``qcc_transformer.retention.RetentionConfig`` to a MethodConfig.
+    """Adapt a ``qcc.retention.RetentionConfig`` to a MethodConfig.
 
     ``budget`` becomes the per-head compiled width ``target_slots`` (budget + anchors), so
     the method arms sit at the same per-head state as the QCC arm of the same run.
@@ -1019,7 +925,7 @@ def verify(policy: str, idxs, config: MethodConfig, length: int,
 
 def apply_to_cache(cache, idxs, inplace: bool = False):
     """Prune a single-row cache with the selected indices (in place by default)."""
-    from qcc_transformer.retention import prune_cache       # lazy: keep import standalone
+    from qcc.retention import prune_cache       # lazy: keep import standalone
     if inplace:
         prune_cache(cache, list(idxs))
         return cache
@@ -1121,9 +1027,9 @@ def _self_test_padding_neutrality() -> dict | None:
         sys.path.insert(0, str(repo_root))
     try:
         from transformers import LlamaConfig, LlamaForCausalLM
-        from qcc_transformer.retention import (RetentionConfig, observation_scores,
+        from qcc.retention import (RetentionConfig, observation_scores,
                                                prefill_capture)
-        from qcc_transformer.retention import prune_cache
+        from qcc.retention import prune_cache
     except Exception as exc:                                # pragma: no cover
         print(f"[padding-neutrality] skipped: {exc!r}")
         return None
@@ -1222,7 +1128,7 @@ def _self_test_tiny_model() -> dict | None:
         sys.path.insert(0, str(repo_root))
     try:
         from transformers import LlamaConfig, LlamaForCausalLM
-        from qcc_transformer.retention import (RetentionConfig, observation_scores,
+        from qcc.retention import (RetentionConfig, observation_scores,
                                                prefill_capture, prune_cache)
     except Exception as exc:                                # pragma: no cover
         print(f"[tiny-model] skipped (imports unavailable): {exc!r}")

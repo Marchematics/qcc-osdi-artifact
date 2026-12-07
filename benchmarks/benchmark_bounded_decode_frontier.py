@@ -1,18 +1,3 @@
-"""Long-context frontier harness: bounded exact-KV decode with causal selection.
-
-Extends the selection-frontier harness with:
-  * O(obs) hidden-state capture via attention forward hooks, so prefill memory
-    does not grow with the number of stored hidden states;
-  * last-token-only LM head, avoiding an O(L * vocab) logits tensor;
-  * multi-record aggregation so quality is reported over several seeds.
-
-Protocol
---------
-Prefill is exact Full-KV (the pretrained model's own causal attention).
-Selection runs once, at the end of the prompt, using only the observation
-window (the last `obs` prompt tokens, which contain the question) -> causal.
-Decode then runs greedily against the bounded per-(layer, kv-head) cache.
-"""
 
 from __future__ import annotations
 
@@ -29,7 +14,7 @@ from pathlib import Path
 
 import torch
 
-from qcc_transformer.arch_resolve import (
+from qcc.arch_resolve import (
     resolve_decoder_layers as _decoder_layers,
     resolve_text_config as _text_config,
 )
@@ -389,7 +374,7 @@ def prefill_capture(model, ids, obs, chunk, attention_mask=True, flash=False, ca
     retained per layer, so hidden-state storage stays O(obs * d).
 
     ``no_grad`` is what makes the bounded activation memory real, and the shipped
-    ``qcc_transformer.retention.prefill_capture`` has always carried it - this harness
+    ``qcc.retention.prefill_capture`` has always carried it - this harness
     copy did not.  With gradient tracking on, the cache update (`torch.cat` into a
     cache the caller keeps) leaves every chunk's graph reachable from the persistent
     cache tensors, so a chunk retains **1.31 MiB per token** instead of 0.015 -
@@ -410,7 +395,7 @@ def prefill_capture(model, ids, obs, chunk, attention_mask=True, flash=False, ca
     seconds) on this hardware.
 
     A `cache` may be passed in - the 1M harness passes a
-    `qcc_transformer.preallocated_cache.PreallocatedCache` sized to the record, because
+    `qcc.preallocated_cache.PreallocatedCache` sized to the record, because
     `DynamicCache` grows by `torch.cat` and therefore needs the old and the new cache
     alive at once (12 GiB + 12 GiB at 1M, which is the OOM this harness hit).
     """

@@ -1,63 +1,4 @@
 #!/usr/bin/env python3
-"""SOTA GPU multi-arm comparison: QCC-768+gate vs 2024-2026 KV selectors, one prompt.
-
-Minimal, single-file GPU driver for a same-condition comparison of ~10 arms.  It does
-NOT modify the frozen C1 script, ``benchmarks/`` or ``qcc_transformer/``: the C1
-compiler/replay/acceptance-gate pieces are **imported** and the published selectors are
-called through their existing APIs.
-
-Arms (``--arms``)
------------------
-  full              Full-KV chunked prefill + exact decode (upper bound)
-  qcc768_static     observation-only QCC compile at the matched 768-slot state
-                    (budget=256 attention + lex_cap=512 anchors, lex_cap_auto=False);
-                    the baseline the ref-prefix gate compares against
-  qcc768_gate       QCC-768 + C1 same-budget page swap selected by replay d_out and
-                    passed through the **ref-prefix acceptance gate** (label-free:
-                    reference = the first h Full-KV generated tokens).  The gated
-                    answer (candidate if accepted, static QCC otherwise) is the arm.
-  qcc3072           QCC at 3072 slots (attn=1536 + anchors=1536, dilate=1), optional
-  snapkv768         faithful SnapKV reference (capacity per query head = 768, expanded
-                    GQA layout -> physical bytes are larger than the native state)
-  pyramid768        PyramidKV via ``benchmark_bounded_decode_frontier.build_idxs``
-  adakev            kv_methods_ext Ada-KV selector
-  headkv            kv_methods_ext HeadKV selector
-  cake              kv_methods_ext CAKE selector
-  rocketkv          kv_methods_ext RocketKV selector
-  duoattention      kv_methods_ext DuoAttention selector
-
-All selector arms consume the SAME one shared prefill cache and the same observation
-scores; the arms that take a lexical-anchor channel receive the same QCC-512 anchors and
-the artifact records whether the anchors were actually consumed (PyramidKV's published
-rule has no anchor channel -> ``anchors_consumed=false`` is recorded verbatim).  Every
-arm records score/prediction, kept slots, logical distinct slots, physical KV payload
-bytes, layout, compile/decode time and method provenance; the analysis block reports
-the same-budget table, paired arm-vs-gated-QCC diffs with bootstrap 95% CIs, P1
-rescue/harm rates and the (task, id) overlap with the existing CPU tables
-(``artifacts/CPU_BYTE_FAIR/sota_eq|sota_fix``).
-
-Run (GPU, cwd=fixed-bench; QCC_PY from env.sh)::
-
-    $QCC_PY experiments/sota_gpu.py --model ../cache/models/Llama-3.2-1B-Instruct \\
-      --label sota_gpu_1b --tasks hotpotqa 2wikimqa qasper narrativeqa --limit 50 \\
-      --budget 768 --attn-budget 256 --lex-cap 512 --obs 64 --nsink 4 --dilate 9 \\
-      --pool 7 --scoring last --max-input-tokens 32768 --truncation head_tail \\
-      --prefill-chunk 8192 --key-chunk 4096 --replay-suffix 32 --replay-prefix 16 \\
-      --accept-mode ref-prefix --ref-tokens 4 --plans 120 --replay-chunk 32 \\
-      --arms full qcc768_static qcc768_gate snapkv768 pyramid768 adakev headkv cake \\
-             rocketkv duoattention --qcc3072 \\
-      --cache-dir ../cache/longbench --device cuda --dtype bfloat16 \\
-      --out ../c1/out/sota_gpu_1b.json
-
-Local CPU self-test (tiny random model, synthetic prompt, no dataset/GPU)::
-
-    python3 experiments/sota_gpu.py --self-test
-
-Expected 1B GPU cost for the command above (4 tasks x 50 = 200 rows, 32K limit, 11 arms):
-single row ~2.5-4.5 s (prefill 0.6 s + full/QCC decodes + one replay batch + one decode
-per selector; SnapKV pays its own 0.68 s prefill; QCC-3072 adds a 3072-slot decode) ->
-**~10-20 min wall** plus model load.  Memory ~10-12 GiB bf16 on the 24 GiB card.
-"""
 from __future__ import annotations
 
 import argparse
@@ -94,7 +35,7 @@ import longbench_metrics as lbm  # noqa: E402
 import snapkv_reference as snapkv_ref  # noqa: E402
 from transformers import AutoTokenizer  # noqa: E402
 
-from qcc_transformer.retention import (  # noqa: E402
+from qcc.retention import (  # noqa: E402
     RetentionConfig,
     _forced_positions,
     _transform,
@@ -104,11 +45,11 @@ from qcc_transformer.retention import (  # noqa: E402
     prefill_capture,
     select_indices,
 )
-from qcc_transformer.retention_blend import (  # noqa: E402
+from qcc.retention_blend import (  # noqa: E402
     blend_scores,
     prefill_with_mass,
 )
-from qcc_transformer.mass import blend_rank  # noqa: E402
+from qcc.mass import blend_rank  # noqa: E402
 
 
 def _load_c1lib():
@@ -260,7 +201,7 @@ def collect_provenance(model, device, args) -> dict:
     for rel in ("experiments/sota_gpu.py", "experiments/c1_swap_replay.py",
                 "benchmarks/kv_methods_ext.py", "benchmarks/snapkv_reference.py",
                 "benchmarks/benchmark_bounded_decode_frontier.py",
-                "qcc_transformer/retention.py"):
+                "qcc/retention.py"):
         path = REPO_ROOT / rel
         hashed[rel] = sha256_file(path) if path.exists() else None
     return {
@@ -287,7 +228,7 @@ def collect_provenance(model, device, args) -> dict:
 # model / data / config
 # --------------------------------------------------------------------------- #
 def load_model_and_tokenizer(args):
-    from qcc_transformer.hf_loading import _ensure_remote_code_compat, load_hf_causal_lm
+    from qcc.hf_loading import _ensure_remote_code_compat, load_hf_causal_lm
 
     if args.trust_remote_code:
         _ensure_remote_code_compat()

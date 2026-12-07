@@ -1,18 +1,4 @@
 #!/usr/bin/env python3
-"""OSDI v15 Step-Domain-Aligned G1/G2 Evaluation + Full End-to-End Request Accounting.
-
-Directly resolves Reviewer 1 Major #2/#3/#4 (Q2/Q4) and Reviewer 2 Major #2/#5:
-1. Step-domain alignment: Implements `residual_skip0` (scoring ONLY reference steps 1..h-1,
-   identical to `replay_kl` and excluding the shared dense-prefill first token) alongside
-   `residual_all` (steps 0..h-1) on the exact same candidate pool, uniform cache width,
-   verification gate, and trigger policy.
-2. Complete end-to-end phase timing: Records prefill_s, static_select_s, ref_prefix_s,
-   static_prefix_s, proposal_build_s, estimator_init_s, rank_s, verify_s, decode_tail_s,
-   and total_request_wall_s for every arm.
-3. Mechanism & acceptance diagnostics: Reports improved/worsened/unchanged counts,
-   rescue/harm rates, and prefix-agreement gain vs final task score gain.
-4. Unified cross-model protocol: Identical driver runs on 1B, 3B, and 7B/8B models.
-"""
 from __future__ import annotations
 
 import argparse

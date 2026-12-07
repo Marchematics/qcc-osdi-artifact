@@ -1,10 +1,3 @@
-"""Small optional loader for real Hugging Face evaluation runs.
-
-The default path is unchanged: load the checkpoint with its requested dtype and
-move it to the requested device.  ``load_in_4bit`` is an explicit opt-in for
-large real checkpoints on limited GPUs; it uses Transformers' bitsandbytes
-integration and never changes the model architecture or adapter state.
-"""
 
 from __future__ import annotations
 

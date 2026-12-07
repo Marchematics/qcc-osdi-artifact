@@ -1,36 +1,3 @@
-"""Query-compiled retention: a bounded exact-KV decode cache.
-
-This module is the shipped form of the retention law measured in
-``benchmarks/benchmark_bounded_decode_frontier.py`` and documented in
-``docs/REPORT.md``.  It is a *cache policy*, not
-an attention approximation: prefill runs the model's own exact causal attention,
-the cache is then compiled down to a fixed number of slots per
-``(layer, kv-head)``, and decode computes exact softmax attention over whatever
-survived.  No parameter is added and the pretrained checkpoint is untouched.
-
-Three selection signals are combined by the default ``blend_lex`` policy:
-
-* an **observation window** — the attention that the last ``observation_window``
-  prompt tokens (for a question-answering prompt, the question itself) pay to
-  every key, which is causal because those tokens are the end of the prompt;
-* **accumulated attention mass** — attention received throughout exact prefill,
-  rank-blended with the observation signal so summaries also retain content
-  not emphasized by the final query;
-* **lexical anchors** — the token spans of the question's rare strings (keys,
-  UUIDs, long numbers) wherever they appear earlier in the prompt, optionally
-  following assignment chains for value-tracking tasks.
-
-The retained width is uniform by construction (``budget + lex_cap`` slots for
-every head, layer and request) so that a single 2-D attention mask can describe
-a batch of them.
-
-Usage::
-
-    from qcc_transformer.retention import RetentionConfig, compile_bounded_cache
-    config = RetentionConfig(budget=4096, lex_cap=512)
-    cache, logits = compile_bounded_cache(model, input_ids, config)
-    # decode against `cache` exactly as against any other HF cache
-"""
 
 from __future__ import annotations
 
@@ -42,14 +9,14 @@ from dataclasses import dataclass, field, replace
 
 import torch
 
-from qcc_transformer.arch_resolve import (
+from qcc.arch_resolve import (
     resolve_decoder_layers as _decoder_layers,
     resolve_rotary as _rotary,
     resolve_text_config as _text_config,
 )
 import torch.nn.functional as F
 
-from qcc_transformer.preallocated_cache import preallocated_cache_for
+from qcc.preallocated_cache import preallocated_cache_for
 
 __all__ = [
     "RetentionConfig",
@@ -1035,10 +1002,10 @@ def _compile_one(model, input_ids: torch.Tensor, config: RetentionConfig,
         # while the paper reported 0.9961.
         # One implementation, not two.  `retention_blend.prefill_with_mass` is the one the
         # benchmarks and their tests exercise; an earlier version of this branch imported a
-        # separately written copy in qcc_transformer/mass.py, which meant the spy in
+        # separately written copy in qcc/mass.py, which meant the spy in
         # tests/test_longbench_prompt_accounting.py saw zero calls and the shipped path could drift
         # from the tested one without anything failing.
-        from qcc_transformer.retention_blend import prefill_with_mass
+        from qcc.retention_blend import prefill_with_mass
         cache, last_logits, captured, mass = prefill_with_mass(
             model, input_ids, config, cache=cache)
     else:
@@ -1055,7 +1022,7 @@ def _compile_one(model, input_ids: torch.Tensor, config: RetentionConfig,
         _conc = attention_concentration(scores, config)
     _use_blend = blend_from_concentration(_conc, config)
     if mass is not None and _use_blend:
-        from qcc_transformer.mass import blend_rank
+        from qcc.mass import blend_rank
         alpha = float(getattr(config, "blend_alpha", 0.5))
         scores = [blend_rank(obs, m, alpha) for obs, m in zip(scores, mass)]
     anchors = None

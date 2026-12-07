@@ -1,33 +1,14 @@
-"""Exact prefill that also accumulates the attention each key received over the whole prompt.
-
-The shipped compile used to rank keys with the observation window alone. That is fine for retrieval -
-the question names what it wants - and fails on summarisation, where the instruction is generic and the
-window carries no focus: on `gov_report` the observation-only policy kept 0.72 of Full-KV while the
-blended signal kept 0.97 (measured 2026-10-21). Because the observation-only path was the default, the
-released method scored 0.9632 nine-task retention while the paper reported 0.9961 - a configuration
-regression, not a wrong number.
-
-This module provides the second signal: `mass[layer][key]`, the total attention every prompt query paid
-to that key.  Blending it with the observation-window score by rank is what the paper's numbers use, and
-it is now the default (`RetentionConfig.fuse_blend`).
-
-Memory: the score block is `[kv_heads, group, n_query, key_chunk]`.  Blocking the query dimension as well
-as the key dimension keeps it at `O(q_block * key_chunk)`; the unblocked version asked for 4.3 GiB on a
-31K prompt and OOMed.  The arithmetic is unchanged - mass is a sum over queries, and summing blockwise is
-the same sum.
-
-"""
 from __future__ import annotations
 
 import torch
 
 from transformers import DynamicCache
 
-from qcc_transformer.arch_resolve import (
+from qcc.arch_resolve import (
     resolve_decoder_layers as _decoder_layers,
     resolve_text_config as _text_config,
 )
-from qcc_transformer.retention import forward_accepts
+from qcc.retention import forward_accepts
 
 
 def model_kwargs(model, **kw):

@@ -1,30 +1,10 @@
-"""A KV cache with fixed-size buffers, written in place.
-
-`DynamicCache` grows with `torch.cat`, which is fine while the cache is small and
-fatal exactly where this project needs it: at 1M tokens on Qwen2.5-0.5B the cache is
-12.0 GiB, so appending a chunk needs the old 12.0 GiB *and* the new 12.0 GiB alive at
-once.  Measured on a free 24 GiB A10G, a 1M exact prefill dies there -
-`torch.OutOfMemoryError` inside `DynamicLayer.update`, 22.65 GiB allocated, with the
-weights (0.95 GiB) and no selection structures involved.  The same doubling happens on
-every decode step against a full cache.
-
-`PreallocatedCache` instead allocates one buffer per (layer, kv-head) up front and
-writes each chunk into its slice, returning the written prefix as a view.  Appending
-becomes O(chunk) instead of O(sequence), the transient doubling disappears, and the
-footprint is exactly the state the model needs - `capacity * kv_heads * head_dim * 2
-* 2` bytes per layer, no growth, no copy.  It is the same accounting the bounded
-compile path advertises, applied to the cache the *prefill* builds.
-
-The returned keys/values are views of the buffer, so a caller that compiles the cache
-can gather into new tensors (what the bounded path does) without copying the buffer.
-"""
 
 from __future__ import annotations
 
 import torch
 from transformers.cache_utils import DynamicCache, DynamicLayer
 
-from qcc_transformer.arch_resolve import resolve_text_config as _text_config
+from qcc.arch_resolve import resolve_text_config as _text_config
 
 
 class PreallocatedLayer(DynamicLayer):

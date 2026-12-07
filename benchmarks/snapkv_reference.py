@@ -1,17 +1,3 @@
-"""Source-aligned SnapKV prompt compilation for single-request HF evaluation.
-
-References pinned at commit e216ddc84c5bd210378cbdbbba12ba02102aa640:
-https://github.com/FasterDecoding/SnapKV/blob/e216ddc84c5bd210378cbdbbba12ba02102aa640/snapkv/monkeypatch/snapkv_utils.py
-https://github.com/FasterDecoding/SnapKV/blob/e216ddc84c5bd210378cbdbbba12ba02102aa640/snapkv/monkeypatch/llama_hijack_4_37.py
-https://arxiv.org/abs/2404.14469 (section 4, listing 1).
-
-The original GQA integration expands K/V to query heads before independently
-selecting each head's prefix. We preserve that physical layout and charge its
-duplicated tensors, rather than averaging query heads into a cheaper KV-head
-selector. This is an HF quality reference, not the upstream native backend or
-a serving-speed implementation. Only unpadded, single-request Llama/Qwen2 text
-models with eager/SDPA attention and non-sliding DynamicCache are supported.
-"""
 
 from __future__ import annotations
 
@@ -23,7 +9,7 @@ from transformers import DynamicCache
 
 from benchmarks._snapkv_upstream import SnapKVCluster
 
-from qcc_transformer.retention import (
+from qcc.retention import (
     _apply_rope, _cos_sin, _decoder_layers, _head_dim, _query_states,
     _text_config, prefill_capture,
 )

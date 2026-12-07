@@ -1,50 +1,38 @@
-# QCC: Query-Compiled KV Caches for Long-Context LLM Serving
+# QCC
 
-Code artifact for the paper *"QCC: Query-Compiled KV Caches for Long-Context LLM Serving"*.
+QCC compiles a long prompt's KV cache into selected original entries and a partial answer that generation can resume. It uses the resident full cache for lookahead, preserves native grouped-query storage, and supports optional model-based replay. The runtime continues from the resulting cursor in physical KV pages.
 
-## Layout
+## Setup
 
-- `qcc/`: Core KV selection, paging, and cache retention modules.
-- `benchmarks/`: LongBench and synthetic retrieval evaluation loaders.
-- `experiments/`: Runnable drivers for mechanism evaluation, continuous-batching serving, output-horizon crossover profiling, and batched execution verification.
-
-## Installation
+Use Linux, Python 3.10--3.14, and one CUDA GPU. The pinned PyTorch wheels require a CUDA-13-compatible driver. The evaluated runtime uses PyTorch 2.14.1, Transformers 5.20.1, and Triton 3.8.0.
 
 ```bash
-python -m venv .venv
-source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-Download checkpoints (e.g., `Llama-3.2-1B-Instruct`, `Qwen2.5-3B-Instruct`, `Qwen2.5-7B-Instruct`) and LongBench datasets into `cache/models/` and `cache/longbench/`.
+Prepare the model checkpoint and the official LongBench cache, including its prompt and output-length metadata. Dataset preparation is described in `benchmarks/README-longbench.md`.
 
-## Quick Start
+## Evaluation
+
+Expose one GPU with `CUDA_VISIBLE_DEVICES`. Run the four-task quality comparison:
 
 ```bash
-# 1. Step-aligned mechanism evaluation (Llama-3.2-1B)
-CUBLAS_WORKSPACE_CONFIG=:4096:8 python experiments/aligned_g1_g2_v15.py \
-  --repo . --model cache/models/Llama-3.2-1B-Instruct \
-  --cache-dir cache/longbench --out out/aligned_1b.json \
-  --split test --budget 512 --verify-topks 1 4
-
-# 2. Dedicated continuous-batching serving (Qwen2.5-3B)
-CUBLAS_WORKSPACE_CONFIG=:4096:8 python experiments/serving_eval.py \
-  --repo . --model cache/models/Qwen2.5-3B-Instruct \
-  --cache-dir cache/longbench --out out/serving_3b.json \
-  --tasks gov_report multi_news qasper --split test --case-count 24 \
-  --budget 1536 --trigger-policy strict_mismatch --verify-topk 4 --pool-gib 1.10
-
-# 3. Controlled output-horizon crossover sweep (Llama-3.2-1B)
-CUBLAS_WORKSPACE_CONFIG=:4096:8 python experiments/horizon_crossover.py \
-  --repo . --model cache/models/Llama-3.2-1B-Instruct \
-  --cache-dir cache/longbench --out out/crossover_1b.json
-
-# 4. Batched execution verification
-CUBLAS_WORKSPACE_CONFIG=:4096:8 python experiments/bf16_verify.py \
-  --repo . --model cache/models/Llama-3.2-1B-Instruct \
-  --cache-dir cache/longbench --out out/bf16_verify.json
+python -m runtime.run --model cache/models/Llama-3.2-1B-Instruct \
+  --data-dir cache/longbench --slots 512 --out out/quality.json
 ```
+
+Run the four-trace mixed-task service workload with a physical page pool:
+
+```bash
+python -m runtime.run --service --model cache/models/Qwen2.5-3B-Instruct \
+  --data-dir cache/longbench --slots 1536 --pool-mib 1024 \
+  --memory-fraction 0.48 --physical-gpu 0 --out out/service.json
+```
+
+`--modes` selects Full, Static, native SnapKV, LAQ++, QCC base, or QCC replay. `configs/default.json` contains compiler parameters, arrival rates, and latency targets. Quality evaluation uses sixteen-request panels and sizes its pool to fit the longest offered Full request. Service keeps the requested pool fixed. Results include task scores, execution phases, and service measurements.
+
+The `runtime/` directory contains cache compilation, the paged backend, and the shared evaluation interface. Existing `experiments/` and `benchmarks/` provide the additional mechanism and long-context studies.
 
 ## License
 
-MIT License. See [LICENSE](LICENSE).
+MIT. The vendored SnapKV implementation retains its Apache-2.0 license in `benchmarks/licenses/SnapKV-LICENSE`.
