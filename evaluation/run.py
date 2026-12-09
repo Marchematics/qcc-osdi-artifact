@@ -13,7 +13,7 @@ import sys
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['quality','service','timing128k','timing1m','nll128k'])
+    p.add_argument('command',choices=['quality','service','timing128k','timing1m','nll128k','queries'])
     p.add_argument('suite',nargs='?')
     p.add_argument('--cache',type=Path,required=True,help='Directory containing models/ and longbench/')
     p.add_argument('--gpu',type=int,choices=range(4),required=True)
@@ -21,7 +21,7 @@ def main():
     a=p.parse_args()
     valid={'quality':['1b_qa','3b_qa','3b_long','7b_16k','3b_9task'],
            'service':['tight_640m','vramcap_1g','pool_2g','saturation','short_qa'],
-           'timing128k':['1b_128k','3b_128k'],'timing1m':[None],'nll128k':[None]}
+           'timing128k':['1b_128k','3b_128k'],'timing1m':[None],'nll128k':[None],'queries':['1a','1c']}
     if a.suite not in valid[a.command]:
         p.error(f'Choose a suite from {valid[a.command]}')
     root=Path(__file__).resolve().parent;cache=a.cache.resolve();out=a.out.resolve()
@@ -47,7 +47,13 @@ def main():
     (root/'input_manifest.json').write_text(json.dumps({'model_configs':inputs},indent=2))
     for rel in ['src','source','source/benchmarks','source/experiments','source/history']:
         sys.path.insert(0,str(root/rel))
+    sys.path.insert(0,str(root.parent))
     cfg=root/'configs/compiler.json'
+    if a.command=='queries':
+        qcfg=root/'configs/query_sources.json'
+        sys.argv=['query_source_study',a.suite,'--freeze',str(qcfg),'--freeze-sha',hashlib.sha256(qcfg.read_bytes()).hexdigest()]
+        importlib.import_module('query_source_study').main()
+        return
     if a.command=='nll128k':
         from types import SimpleNamespace
         m=importlib.import_module('pg19_eval')

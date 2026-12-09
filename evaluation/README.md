@@ -27,3 +27,12 @@ python evaluation/run.py nll128k --cache /path/to/cache --gpu 0 --out out/pg19
 ```
 
 The serial cohorts use `configs/default.json` at the repository root, with a fixed eight-token reference, 64 proposals, and four candidate checks. Their question counts are 555/423/180/166. Input caps are 32K/32K/32K/4K. PG19 uses 12,288 retained slots and the static mean-observation selector. Data preparation is described in `benchmarks/README-longbench.md`.
+
+## Query-source controls
+
+```bash
+python evaluation/run.py queries 1a --cache /path/to/cache --gpu 0 --out out/query1b
+python evaluation/run.py queries 1c --cache /path/to/cache --gpu 0 --out out/query3b
+```
+
+These controls fix the scoring settings, layer widths, and decoding start. They compare prompt, compressed-draft, and Full-reference queries on the 555-question 1B QA and 180-document 3B long-output cohorts. The same driver also records the value, anchor, and prefix-reuse comparisons.
