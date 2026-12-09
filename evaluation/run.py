@@ -57,6 +57,15 @@ def main():
         torch.use_deterministic_algorithms(True)
         m.run_part1_tpot_and_state(model,tok,random.Random(20261209))
         return
+    if a.command=='timing128k':
+        m=importlib.import_module('run_wp_c_longctx_v21')
+        name='Llama-3.2-1B-Instruct' if a.suite=='1b_128k' else 'Qwen2.5-3B-Instruct'
+        g,model,tok,eos=m.setup(name,max_input_tokens=32768)
+        args,cfg=m.arm_config(g,name,2048,max_input_tokens=32768)
+        cases,_=m.cases_for(g,tok,args,cfg,m.MIX,'test',stop_per_task=4,distinct=True)
+        timing=m.run_128k_tpot(g,model,tok,eos,args,cfg,name,cases,width=2048)
+        m.checkpoint('timing_'+a.suite,'verified',model=name,tpot=timing)
+        return
     module={'quality':'run_wp_a_v21','service':'run_wp_b_v21','timing128k':'run_wp_c_longctx_v21'}[a.command]
     args=([a.suite,'--config-json',str(cfg)] if a.command=='quality' else
           [a.suite,'--freeze',str(root/'configs/service.json'),'--config-json',str(cfg)] if a.command=='service' else ['--suite',a.suite])
