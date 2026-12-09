@@ -1,0 +1,75 @@
+{
+  "transformation": "Module descriptions removed; executable AST nodes unchanged. No numerical or algorithm changes.",
+  "files": [
+    {
+      "original_file": "serving_v17.py",
+      "original_sha256": "39b2f5e371a8e01e5e9b451bc7ec787417fac60fed9ae655a70c304d0e435414",
+      "released_file": "service.py",
+      "released_sha256": "cf74cd10ebeca44ee1c5dd44d116d27f10532fe6d57ca270637b1c2835d8280e",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "dedicated_serving_v15.py",
+      "original_sha256": "a91da16fb125080db9e2fdb7b00ac80a58ff5119c982dd6c6f28b18e8f829ba6",
+      "released_file": "dedicated_serving_v15.py",
+      "released_sha256": "6bd5791024a9ecd68c42485928c4284f6650971f93feb5f33eae0f807369effc",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "aligned_g1_g2_v15.py",
+      "original_sha256": "c5ff8e67e255fb5fe0921ce77bdac6397cf0fd4e67bcabe303d060ef7e046e7b",
+      "released_file": "aligned_g1_g2_v15.py",
+      "released_sha256": "c5367f2dfcf109f1f2f98e0effc175261266d8f1b338dbda1dd8561b168b3f61",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "g1_g2_mechanism_frontier_v14.py",
+      "original_sha256": "4702d214264932204bfc72f681cb2375a789bf68feaac11c6146ece7be57b0b2",
+      "released_file": "g1_g2_mechanism_frontier_v14.py",
+      "released_sha256": "a60a230124eb85cd0dbddd64f0f3fdd8ab6a67c3ceda5501389b990386fa1989",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "g0_g3_g4_serving_v14.py",
+      "original_sha256": "408bd2e1bda5b152fe9b89e1091485bb552f4842823c38df1317f14d64601aed",
+      "released_file": "g0_g3_g4_serving_v14.py",
+      "released_sha256": "9dcb85793a904a3967ffd13f42286b03b16b76a9dcf3c2adc6d81afd6181d9be",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "prefix_runtime.py",
+      "original_sha256": "edb69b448de4592d14f72b1c3b22635f4b6321344863dd56a5ba23c2398a9587",
+      "released_file": "prefix_runtime.py",
+      "released_sha256": "c5da58b86b6f47067ce6fb0107609faa18197ff9ce596237d5a94e5981fb4429",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "continuous_service.py",
+      "original_sha256": "66ec9057b6ccd2948424f6b7bab7f614c043806e9e4e96fb2e1ab9f26f14d102",
+      "released_file": "continuous_service.py",
+      "released_sha256": "2cdecfa97113399cf5fca7ea19f6526e62341aefe573a23dd28c281c29aa7ee7",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "run_slo_serving.py",
+      "original_sha256": "c244d1d397d9e74fd783c6062fdd3f0b340aee7e48bda72a28b46606efa8afc9",
+      "released_file": "run_slo_serving.py",
+      "released_sha256": "6f90a468aa6c58a5ca8327da51a3e7d71a7171d4dd101a0bae0c0a9186117cd0",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "residual_estimate.py",
+      "original_sha256": "e8cde75aa887e3abd2ad191599c8ede0b5eba5adaedd8bd2255259dd6a0fa18a",
+      "released_file": "residual_estimate.py",
+      "released_sha256": "e8cde75aa887e3abd2ad191599c8ede0b5eba5adaedd8bd2255259dd6a0fa18a",
+      "executable_ast_equal": true
+    },
+    {
+      "original_file": "vector_selection.py",
+      "original_sha256": "8b920e82921c66f576af6f8aafdb8577dfaa7b581bd552710dfa9639e1f5c46d",
+      "released_file": "vector_selection.py",
+      "released_sha256": "8b920e82921c66f576af6f8aafdb8577dfaa7b581bd552710dfa9639e1f5c46d",
+      "executable_ast_equal": true
+    }
+  ]
+}

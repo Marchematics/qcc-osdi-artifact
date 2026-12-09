@@ -54,3 +54,5 @@ The first command runs the original serial candidate comparison at 512 slots, wi
 | Native-page streaming | `evaluation/run.py service` | `results/measurements.json:serving` |
 
 The 1B timing field sums recorded phases. The 3B throughput field uses whole-trace wall time. `selection/` contains the original ranking, generation-check, and batching implementations. The launcher and package were checked statically; no model evaluation is run during packaging.
+
+`selection/SOURCES.json` maps the recorded driver hashes to the packaged files. Module descriptions are removed for the anonymous package; executable AST nodes are unchanged.
