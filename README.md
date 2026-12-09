@@ -12,7 +12,11 @@ pip install -r requirements.txt
 
 Prepare the model checkpoint and the official LongBench cache, including its prompt and output-length metadata. Dataset preparation is described in `benchmarks/README-longbench.md`.
 
-## Evaluation
+## Answer-guided evaluation
+
+The layer-adaptive compiler, parallel prefix verifier, and updated physical-page workloads are in [evaluation/](evaluation/README.md).
+
+## Additional evaluation
 
 Expose one GPU with `CUDA_VISIBLE_DEVICES`. Run the four-task quality comparison:
 

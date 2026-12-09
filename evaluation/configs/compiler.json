@@ -1,0 +1,37 @@
+{
+  "best_config": {
+    "alpha_ref": 0.5,
+    "beta": 0.0,
+    "gamma": 0.0,
+    "layer_eta": 0.25,
+    "layer_max_ratio": 1.45,
+    "layer_min_ratio": 0.65,
+    "long_horizon": 8,
+    "obs": 8,
+    "replay_chunk": 4,
+    "replay_enable_long": false,
+    "replay_kl_thresh": 0.05,
+    "replay_max_agree_frac": 0.75,
+    "rho_lex_long": 0.0,
+    "rho_lex_qa": 0.0,
+    "tau": 0.01
+  },
+  "calib_context_sha256": [
+    "083186ea580e18b77f6d8d8fb7ebf2a41b0fb9db280a6baf41e3c66d400c11b3",
+    "0c1be0a4bce3ab32e3fc2c6ff239397d82513bfaa0b4f68d2e123765ac907401",
+    "0c509886c69d3dbb04974c0af5aa71af45f4e9ee0be2a97de455eab782283c01",
+    "0ee5a216724fa424eef739b5b8aea096d7df53c4ab97e398a6b2f6da2c15e287",
+    "1704f1d50b2554aebd4feef979b444ef2634aca15e51d3608364aaf7b146ae43",
+    "1992a30f4e3ce2447b345afb3a5c9bc7a910b215611b54651795095dbdfb1092",
+    "1e2137a9d055da3df233f7afc2e9041863110c3baec2824933fce977a872d0cb",
+    "2081d8d844c408521d89d111a929e1faeaf9c1c57c74e27d5b7ecadc0633e6be",
+    "236cdae83e41983c78ac7fac9bbc8ec9e0a850a08a83a977bf17d00df4a3030a",
+    "24bfc5cf87236c4d9e1091f69a7af865f6d2f71d91546a2ae7cfff69dead5926",
+    "26f13986c049c772e91731349bf8b554c0074e633bec40f9fc595d3561fb9b60",
+    "327ccfe29751588a4b49a16a61d40eb88563f9baab5e44a71887cf8177c83c69",
+    "358eb601b19d32666bdec4a6e97322a72748854cffe964030c9c3bc43c1900a7",
+    "39aecd2c50fb2fa81886a2299505ef507dcac11d903e841d0fac78c618fddc49",
+    "3bc44bfeced62c7b7945cd6a4b55b713f5777781fc415f7f06b48af5943aa6ac",
+    "4ba1808cd160ee0d9def7a11cf1cb6199e40f64d53e815309d6651fd952beb94"
+  ]
+}
