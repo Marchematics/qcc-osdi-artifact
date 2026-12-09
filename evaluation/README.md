@@ -41,14 +41,17 @@ These controls fix the scoring settings, layer widths, and decoding start. They 
 
 ```bash
 python evaluation/ranking.py qa1b --cache /path/to/cache --gpu 0 --out out/ranking1b.json
+python evaluation/ranking.py qa7b4k --cache /path/to/cache --gpu 0 --out out/ranking7b4k.json
+python evaluation/ranking.py qa7b16k --cache /path/to/cache --gpu 0 --out out/ranking7b16k.json
 python evaluation/ranking.py mixed3b --cache /path/to/cache --gpu 0 --out out/ranking3b.json
 ```
 
-The first command runs the original serial candidate comparison at 512 slots, with eight reference tokens, 64 proposals, and one/four generation checks. The second uses the rectangular continuous-batching entry with five 32-request traces, 1,536-slot rankers, 3,072-slot wider controls, four checks, a 1.10 GiB logical admission reservation, and maximum batch 24. The packaged source retains the entry defaults for document selection and 64 proposals. Both use natural EOS and official task output caps.
+The first command runs the original serial candidate comparison at 512 slots, with eight reference tokens, 64 proposals, and one/four generation checks. The two 7B commands use the same aligned driver at 4K/16K input caps, 512/1,024 slots and 48/64 proposals. Their stored results are in `results/ranking_extensions.json`. The mixed-3B command uses the rectangular continuous-batching entry with five 32-request traces, 1,536-slot rankers, 3,072-slot wider controls, four checks, a 1.10 GiB logical admission reservation, and maximum batch 24. The packaged source retains the entry defaults for document selection and 64 proposals. Both use natural EOS and official task output caps.
 
 | Paper measurement | Entry | Stored result |
 |---|---|---|
 | Aligned 1B ranking | `evaluation/ranking.py qa1b` | `results/ranking_studies.json:aligned_1b` |
+| Aligned 7B ranking | `evaluation/ranking.py qa7b4k` / `qa7b16k` | `results/ranking_extensions.json` |
 | Mixed 3B ranking and service | `evaluation/ranking.py mixed3b` | `results/ranking_studies.json:mixed_3b` |
 | Native-page budget grids | `evaluation/run.py quality` | `results/measurements.json:quality` |
 | Native-page streaming | `evaluation/run.py service` | `results/measurements.json:serving` |
