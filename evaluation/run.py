@@ -13,7 +13,7 @@ import sys
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['quality','service','timing128k','timing1m'])
+    p.add_argument('command',choices=['quality','service','timing128k','timing1m','nll128k'])
     p.add_argument('suite',nargs='?')
     p.add_argument('--cache',type=Path,required=True,help='Directory containing models/ and longbench/')
     p.add_argument('--gpu',type=int,choices=range(4),required=True)
@@ -21,7 +21,7 @@ def main():
     a=p.parse_args()
     valid={'quality':['1b_qa','3b_qa','3b_long','7b_16k','3b_9task'],
            'service':['tight_640m','vramcap_1g','pool_2g','saturation','short_qa'],
-           'timing128k':['1b_128k','3b_128k'],'timing1m':[None]}
+           'timing128k':['1b_128k','3b_128k'],'timing1m':[None],'nll128k':[None]}
     if a.suite not in valid[a.command]:
         p.error(f'Choose a suite from {valid[a.command]}')
     root=Path(__file__).resolve().parent;cache=a.cache.resolve();out=a.out.resolve()
@@ -48,6 +48,19 @@ def main():
     for rel in ['src','source','source/benchmarks','source/experiments','source/history']:
         sys.path.insert(0,str(root/rel))
     cfg=root/'configs/compiler.json'
+    if a.command=='nll128k':
+        from types import SimpleNamespace
+        m=importlib.import_module('pg19_eval')
+        study=importlib.import_module('study_v21')
+        g,model,tok,_=study.setup('Llama-3.2-1B-Instruct')
+        selection=importlib.import_module('vector_selection')
+        g.select_indices,g._transform=selection.select,selection.transform
+        opt=SimpleNamespace(model=str(cache/'models/Llama-3.2-1B-Instruct'),
+            cache_dir=str(cache/'longbench'),out=out/'nll.json',context_len=131072,
+            eval_tokens=256,n_docs=8,nll_budget=12288,prefill_chunk=4096)
+        result=m.run_128k_nll(g,model,tok,cache,opt)
+        opt.out.write_text(json.dumps(result,indent=2))
+        return
     if a.command=='timing1m':
         m=importlib.import_module('h3c_1m_tpot_and_retrieval_v21')
         m.OUT_TPOT=out/'timing.json'

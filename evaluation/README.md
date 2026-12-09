@@ -15,3 +15,15 @@ python evaluation/run.py timing1m --cache /path/to/cache --gpu 0 --out out/milli
 Use a dedicated RTX 4090 with at least 20 GiB free. The launcher pins deterministic settings and records the selected device and input configuration. `configs/` supplies the compiler parameters, arrival seeds, rates, and deadlines. Each output directory must be new.
 
 The primary compiler allocates different widths across layers and carries the early Full-generated answer. The three prefix controls use uniform widths. The million-token workload measures decode time and retained state on Qwen2.5-0.5B with positional scaling. Source modules retain the names used by the workload drivers.
+
+## Fixed-width comparisons and PG19
+
+```bash
+python evaluation/serial.py 1b_qa --cache /path/to/cache --gpu 0 --out out/serial1b
+python evaluation/serial.py 3b_qa --cache /path/to/cache --gpu 0 --out out/serial3b
+python evaluation/serial.py 3b_long --cache /path/to/cache --gpu 0 --out out/seriallong
+python evaluation/serial.py 7b_4k --cache /path/to/cache --gpu 0 --out out/serial7b
+python evaluation/run.py nll128k --cache /path/to/cache --gpu 0 --out out/pg19
+```
+
+The serial cohorts use `configs/default.json` at the repository root, with a fixed eight-token reference, 64 proposals, and four candidate checks. Their question counts are 555/423/180/166. Input caps are 32K/32K/32K/4K. PG19 uses 12,288 retained slots and the static mean-observation selector. Data preparation is described in `benchmarks/README-longbench.md`.
