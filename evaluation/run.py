@@ -41,7 +41,7 @@ def main():
         V21_PHYSICAL_GPU=str(a.gpu),V21_PREFLIGHT_FREE_MIB=free,V21_PREFLIGHT_UTIL=util,
         PYTHONDONTWRITEBYTECODE='1')
     files={f.relative_to(root).as_posix():hashlib.sha256(f.read_bytes()).hexdigest()
-           for d in ['src','source'] for f in (root/d).rglob('*.py')}
+           for f in root.rglob('*.py')}
     (out/'source_manifest.json').write_text(json.dumps({'source_commit':'public-source','paths':files},indent=2))
     inputs={f.relative_to(cache).as_posix():hashlib.sha256(f.read_bytes()).hexdigest() for f in model_files}
     (root/'input_manifest.json').write_text(json.dumps({'model_configs':inputs},indent=2))
