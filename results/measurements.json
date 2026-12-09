@@ -9640,6 +9640,6 @@
       }
     }
   },
-  "quality_point_target": "99% of cohort Full mean",
+  "quality_point_target": "99% of Full's equally weighted task mean",
   "stored_statistics_only": true
 }

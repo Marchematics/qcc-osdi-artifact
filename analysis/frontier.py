@@ -27,19 +27,29 @@ def dominates(a, b):
     return all(x <= y for x, y in zip(av, bv)) and any(x < y for x, y in zip(av, bv))
 
 
+def task_mean(arm):
+    """Original target: equal weight for each task's stored mean."""
+    scores = arm['per_task_mean']
+    if not scores:
+        raise ValueError('Missing task means')
+    return sum(scores.values()) / len(scores)
+
+
 def compare_suite(suite):
     arms = suite['arm_summary']
-    target = .99 * arms['full']['mean_score']
+    target = .99 * task_mean(arms['full'])
     minimum = {}
     for stem, _ in PROFILES:
         eligible = [(k, v) for k, v in arms.items()
-                    if profile(k) == stem and v['mean_score'] >= target]
+                    if profile(k) == stem and task_mean(v) >= target]
         minimum[stem] = min(eligible, key=lambda item: (
-            item[1]['mean_prompt_kv_mib'], item[1]['mean_total_s'], -item[1]['mean_score']
+            item[1]['mean_prompt_kv_mib'], item[1]['mean_total_s'], -task_mean(item[1])
         ))[0] if eligible else None
     dominators = {k: [other for other, b in arms.items()
                       if other != k and dominates(b, a)] for k, a in arms.items()}
     return {'mean_quality_target': target,
+            'budget_quality_metric': 'task macro mean',
+            'pareto_quality_metric': 'stored per-question mean',
             'minimum_measured_budget_arm': minimum,
             'dominators': dominators,
             'mean_pareto_arms': [k for k, ds in dominators.items() if not ds],

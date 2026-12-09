@@ -8,4 +8,4 @@ Compare the stored means with:
 python analysis/frontier.py results/measurements.json
 ```
 
-The command finds the minimum measured cache meeting 99% of each cohort's Full mean and the joint quality–memory–execution-time frontier. It compares stored aggregate points without loading a model, fitting a curve, or computing new intervals.
+The command finds the minimum measured cache meeting 99% of Full's equally weighted task mean and the joint quality–memory–execution-time frontier of the recorded per-question means. It compares stored aggregate points without loading a model, fitting a curve, or computing new intervals.
