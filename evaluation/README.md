@@ -36,3 +36,21 @@ python evaluation/run.py queries 1c --cache /path/to/cache --gpu 0 --out out/que
 ```
 
 These controls fix the scoring settings, layer widths, and decoding start. They compare prompt, compressed-draft, and Full-reference queries on the 555-question 1B QA and 180-document 3B long-output cohorts. The same driver also records the value, anchor, and prefix-reuse comparisons.
+
+## Candidate evaluation and continuous batching
+
+```bash
+python evaluation/ranking.py qa1b --cache /path/to/cache --gpu 0 --out out/ranking1b.json
+python evaluation/ranking.py mixed3b --cache /path/to/cache --gpu 0 --out out/ranking3b.json
+```
+
+The first command runs the original serial candidate comparison at 512 slots, with eight reference tokens, 64 proposals, and one/four generation checks. The second uses the rectangular continuous-batching entry with five 32-request traces, 1,536-slot rankers, 3,072-slot wider controls, four checks, a 1.10 GiB logical admission reservation, and maximum batch 24. The packaged source retains the entry defaults for document selection and 64 proposals. Both use natural EOS and official task output caps.
+
+| Paper measurement | Entry | Stored result |
+|---|---|---|
+| Aligned 1B ranking | `evaluation/ranking.py qa1b` | `results/ranking_studies.json:aligned_1b` |
+| Mixed 3B ranking and service | `evaluation/ranking.py mixed3b` | `results/ranking_studies.json:mixed_3b` |
+| Native-page budget grids | `evaluation/run.py quality` | `results/measurements.json:quality` |
+| Native-page streaming | `evaluation/run.py service` | `results/measurements.json:serving` |
+
+The 1B timing field sums recorded phases. The 3B throughput field uses whole-trace wall time. `selection/` contains the original ranking, generation-check, and batching implementations. The launcher and package were checked statically; no model evaluation is run during packaging.
